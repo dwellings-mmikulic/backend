@@ -80,6 +80,10 @@ const (
 	searchTag       = "real estate"
 	maxTextLen      = 200 // Roku's limit on titles and short descriptions
 
+	// Roku warns about a shortForm clip shorter or longer than these limits.
+	minDurationSecs = 60
+	maxDurationSecs = 900
+
 	// posterCrop asks the Bunny Optimizer to centre-crop the first photo to
 	// 16:9. Roku rejects a main image at any ratio but 16:9 or 2:3, and
 	// listing photos are mostly 4:3.
@@ -88,7 +92,8 @@ const (
 
 // BuildSearch renders one page of the Roku Search feed from ready listings.
 // Listings without a video or a photo are skipped: Roku requires a main
-// image, and a search hit must be playable.
+// image, and a search hit must be playable. So are listings whose video is
+// outside Roku's duration limits for a shortForm clip.
 func BuildSearch(props []property.Property, now time.Time) SearchFeed {
 	f := SearchFeed{
 		Version:                      "1",
@@ -99,6 +104,9 @@ func BuildSearch(props []property.Property, now time.Time) SearchFeed {
 	for i := range props {
 		p := &props[i]
 		if p.VideoURL == "" || len(p.ImageURLs) == 0 || p.ImageURLs[0] == "" {
+			continue
+		}
+		if p.VideoDurationSecs < minDurationSecs || p.VideoDurationSecs > maxDurationSecs {
 			continue
 		}
 		released := now.UTC()

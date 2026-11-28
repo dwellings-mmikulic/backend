@@ -71,6 +71,7 @@ func TestBuildSearch_FallbacksAndCaps(t *testing.T) {
 	long := strings.Repeat("x", 300)
 	props := []property.Property{{
 		ZPID: "9", Address: long, ImageURLs: []string{"https://cdn/9.jpg"}, VideoURL: "https://cdn/videos/9.mp4",
+		VideoDurationSecs: 120,
 	}}
 	now := time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)
 	f := BuildSearch(props, now)
@@ -109,5 +110,27 @@ func TestBuildSearch_EncodesAndDumps(t *testing.T) {
 		if err := os.WriteFile(path, b, 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// Roku warns about a shortForm clip under a minute or over fifteen minutes,
+// so the feed carries only the listings between the two limits.
+func TestBuildSearch_SkipsVideosOutsideRokuDurationLimits(t *testing.T) {
+	durations := map[string]int{"tooShort": 59, "shortest": 60, "longest": 900, "tooLong": 901}
+	var props []property.Property
+	for zpid, seconds := range durations {
+		props = append(props, property.Property{
+			ZPID: zpid, ImageURLs: []string{"https://cdn/" + zpid + ".jpg"},
+			VideoURL: "https://cdn/videos/" + zpid + ".mp4", VideoDurationSecs: seconds,
+		})
+	}
+	searchFeed := BuildSearch(props, time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC))
+
+	kept := map[string]bool{}
+	for _, asset := range searchFeed.Assets {
+		kept[asset.ID] = true
+	}
+	if len(kept) != 2 || !kept["shortest"] || !kept["longest"] {
+		t.Errorf("kept = %v, want only the 60 and 900 second videos", kept)
 	}
 }

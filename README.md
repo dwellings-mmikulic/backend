@@ -314,7 +314,9 @@ an IP. `concurrent` is distinct viewers in the last two minutes.
   fixed set of 3,000 listings (~1.7 MB): the newest published renders at the
   first request, pinned in `search_feed_pins` and never changed after. A
   pinned listing that is re-rendering drops out until it is ready again;
-  nothing replaces it. `TRUNCATE search_feed_pins` to pick a fresh set. No
+  nothing replaces it. A pinned listing whose video is under 60 or over 900
+  seconds is left out too (Roku warns about both for `shortForm`), so the
+  page carries fewer than 3,000. `TRUNCATE search_feed_pins` to pick a fresh set. No
   `nextPageUrl`, and query parameters are ignored. Cacheable for five
   minutes. Register
   the URL under *App → Search feeds* in the Roku developer
