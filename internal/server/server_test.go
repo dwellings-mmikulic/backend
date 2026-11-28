@@ -93,6 +93,7 @@ func listings(n int) []property.Property {
 		out = append(out, property.Property{
 			ID: int64(i), ZPID: strconv.Itoa(i), VideoURL: "https://cdn/videos/" + strconv.Itoa(i) + ".mp4",
 			ImageURLs: []string{"https://cdn/" + strconv.Itoa(i) + ".jpg"}, VideoRenderedAt: rendered(i),
+			VideoDurationSecs: 120,
 		})
 	}
 	return out
