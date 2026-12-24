@@ -287,3 +287,24 @@ CREATE TABLE IF NOT EXISTS platform_subscribers (
 );
 CREATE INDEX IF NOT EXISTS idx_platform_subscribers_metadata
     ON platform_subscribers USING GIN (metadata);
+
+-- Portal accounts (internal/account): real-estate agents sign up themselves,
+-- syndication partners are created with cmd/create-partner. public_key names
+-- the account in URLs handed to others: a partner's feed key, an agent's QR.
+CREATE TABLE IF NOT EXISTS accounts (
+    id            BIGSERIAL PRIMARY KEY,
+    kind          TEXT NOT NULL CHECK (kind IN ('agent', 'partner')),
+    email         TEXT NOT NULL UNIQUE,
+    name          TEXT NOT NULL,
+    public_key    TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- account_sessions: one row per login, keyed by the SHA-256 of the cookie's
+-- token so the table holds no usable cookie.
+CREATE TABLE IF NOT EXISTS account_sessions (
+    token_hash BYTEA PRIMARY KEY,
+    account_id BIGINT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL
+);

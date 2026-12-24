@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/dwellingtw/backend/internal/account"
 	"github.com/dwellingtw/backend/internal/api"
 	"github.com/dwellingtw/backend/internal/budget"
 	"github.com/dwellingtw/backend/internal/bunny"
@@ -26,6 +27,7 @@ import (
 	"github.com/dwellingtw/backend/internal/linear"
 	"github.com/dwellingtw/backend/internal/locationiq"
 	"github.com/dwellingtw/backend/internal/music"
+	"github.com/dwellingtw/backend/internal/partner"
 	"github.com/dwellingtw/backend/internal/photopurge"
 	"github.com/dwellingtw/backend/internal/property"
 	"github.com/dwellingtw/backend/internal/propertymap"
@@ -215,6 +217,8 @@ func startAPI(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, repo 
 	log.Info("ad tags", "pre_roll", cfg.Ads.PrerollURL != "", "mid_roll", cfg.Ads.MidrollURL != "")
 	httpSrv := server.New(net.JoinHostPort("", cfg.HTTPPort), repo, publicAPI, log)
 	httpSrv.Mount(subscriber.NewHandler(subscriber.NewRepository(pool), log))
+	accounts := account.NewService(account.NewRepository(pool))
+	httpSrv.Mount(partner.NewHandler(accounts, repo, cfg.PublicBaseURL, cfg.Feed.MobileBaseURL, log))
 	if cfg.Linear.Enabled {
 		linearRepo := linear.NewRepository(pool)
 		svc := linear.New(linearRepo, linear.Options{

@@ -84,7 +84,7 @@ func (a *API) public(h http.HandlerFunc) http.Handler {
 //	@Failure		500				{object}	errorResponse
 //	@Router			/api/v1/properties [get]
 func (a *API) handleList(w http.ResponseWriter, r *http.Request) {
-	f, err := parseListParams(r.URL.Query())
+	f, err := ParseListParams(r.URL.Query())
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
