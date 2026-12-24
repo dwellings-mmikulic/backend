@@ -13,10 +13,10 @@ const (
 	maxLimit     = 100
 )
 
-// parseListParams validates browse query parameters into a property.Filter.
+// ParseListParams validates browse query parameters into a property.Filter.
 // The returned error text is the public 400 message and names the offending
 // parameter.
-func parseListParams(q url.Values) (property.Filter, error) {
+func ParseListParams(q url.Values) (property.Filter, error) {
 	f := property.Filter{
 		Sort:  property.SortNewest,
 		Limit: defaultLimit,

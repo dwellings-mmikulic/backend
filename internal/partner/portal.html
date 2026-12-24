@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dwellings TV · Partner feeds</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --text:#f3f4f6; --muted:#9aa3b2; --accent:#2f80ed; --ok:#2ecc71; --err:#eb5757; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; } h1 span { color:#2b8cff; }
+  .muted { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin:16px 0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:0 16px; }
+  label { display:block; font-size:14px; color:var(--muted); margin:12px 0 6px; }
+  input, select, textarea { width:100%; font-size:16px; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font-family:inherit; }
+  textarea { min-height:96px; resize:vertical; word-break:break-all; }
+  button { font-size:16px; padding:12px 20px; border:0; border-radius:10px; background:var(--accent); color:#fff; margin-top:16px; cursor:pointer; }
+  button.plain { background:transparent; border:1px solid var(--line); }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .status { font-size:15px; margin-top:12px; min-height:1.5em; }
+  .ok { color:var(--ok); } .err { color:var(--err); }
+  a { color:var(--accent); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dwellings<span>.TV</span> partner feeds</h1>
+  <div class="muted">Pick the listings you want and get an MRSS feed of their videos.</div>
+
+  <form id="login" class="card" hidden>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Log in</button>
+    <div id="loginStatus" class="status err"></div>
+  </form>
+
+  <div id="portal" hidden>
+    <div class="row muted"><span id="who"></span><button id="logout" class="plain" type="button" style="margin:0;padding:6px 12px;font-size:14px">Log out</button></div>
+    <form id="filters" class="card">
+      <div class="grid">
+        <div><label for="city">City</label><input id="city" name="city" placeholder="Dallas"></div>
+        <div><label for="state">State</label><input id="state" name="state" placeholder="TX" maxlength="2"></div>
+        <div><label for="zip">ZIP code</label><input id="zip" name="zip" inputmode="numeric" maxlength="5" placeholder="75252"></div>
+        <div><label for="property_type">Property type</label>
+          <select id="property_type" name="property_type">
+            <option value="">Any</option>
+            <option value="SINGLE_FAMILY">Single family</option>
+            <option value="CONDO">Condo</option>
+            <option value="TOWNHOUSE">Townhouse</option>
+            <option value="MULTI_FAMILY">Multi family</option>
+            <option value="APARTMENT">Apartment</option>
+            <option value="MANUFACTURED">Manufactured</option>
+            <option value="LOT">Lot</option>
+          </select></div>
+        <div><label for="min_price">Minimum price ($)</label><input id="min_price" name="min_price" type="number" min="0" step="1000"></div>
+        <div><label for="max_price">Maximum price ($)</label><input id="max_price" name="max_price" type="number" min="0" step="1000"></div>
+        <div><label for="min_beds">Bedrooms (at least)</label><input id="min_beds" name="min_beds" type="number" min="0" step="1"></div>
+        <div><label for="min_baths">Bathrooms (at least)</label><input id="min_baths" name="min_baths" type="number" min="0" step="0.5"></div>
+        <div><label for="limit">Listings in the feed (1–100)</label><input id="limit" name="limit" type="number" min="1" max="100" placeholder="100"></div>
+      </div>
+      <button type="submit">Generate feed</button>
+    </form>
+    <div id="result" class="card" hidden>
+      <label for="feedUrl">Your MRSS feed URL (newest listings first, refreshed every five minutes)</label>
+      <textarea id="feedUrl" readonly></textarea>
+      <div class="row">
+        <button id="copy" type="button">Copy URL</button>
+        <a id="open" target="_blank" rel="noopener">Open the feed</a>
+      </div>
+      <div id="copyStatus" class="status ok"></div>
+    </div>
+  </div>
+</main>
+<script>
+const API_BASE = "__API_BASE__";
+const PREFIX = API_BASE + "/partners";
+const byId = (id) => document.getElementById(id);
+let feedKey = "";
+
+async function call(path, options) {
+  const response = await fetch(PREFIX + path, Object.assign({ credentials: "include" }, options));
+  const answer = response.status === 204 ? {} : await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.error || "Something went wrong.");
+  return answer;
+}
+
+function show(profile) {
+  feedKey = profile ? profile.public_key : "";
+  byId("login").hidden = Boolean(profile);
+  byId("portal").hidden = !profile;
+  if (profile) byId("who").textContent = profile.name + " · " + profile.email;
+}
+
+byId("login").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  byId("loginStatus").textContent = "";
+  try {
+    show(await call("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: byId("email").value, password: byId("password").value }),
+    }));
+  } catch (error) {
+    byId("loginStatus").textContent = error.message;
+  }
+});
+
+byId("logout").addEventListener("click", async () => {
+  await call("/api/logout", { method: "POST" }).catch(() => {});
+  byId("result").hidden = true;
+  show(null);
+});
+
+byId("filters").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const parameters = new URLSearchParams({ key: feedKey });
+  for (const [name, value] of new FormData(event.target)) {
+    if (String(value).trim() !== "") parameters.set(name, String(value).trim());
+  }
+  const url = PREFIX + "/feed.mrss?" + parameters.toString();
+  byId("feedUrl").value = url;
+  byId("open").href = url;
+  byId("copyStatus").textContent = "";
+  byId("result").hidden = false;
+});
+
+byId("copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText(byId("feedUrl").value);
+  byId("copyStatus").textContent = "Copied.";
+});
+
+call("/api/me").then(show).catch(() => show(null));
+</script>
+</body>
+</html>

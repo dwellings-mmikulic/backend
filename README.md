@@ -325,8 +325,42 @@ an IP. `concurrent` is distinct viewers in the last two minutes.
 - `GET /swagger/index.html` — interactive Swagger UI for the public API (spec at `/swagger/doc.json`).
 - `GET /channels/master.m3u8`, `GET /channels/live.m3u8`, `GET /channels/epg.json`, `GET /channels/epg.xml` — linear channels, see [Linear channels](#linear-channels).
 - `GET /channels/resolve`, `GET /channels/stats` — see [Viewer tracking and channel resolve](#viewer-tracking-and-channel-resolve).
+- `/partners/…` — the partner portal, see [Portals](#portals).
 - `GET /healthz` — liveness. On a `ROLE=worker` instance it is the only route,
   and answers 503 while the worker's circuit breaker is open.
+
+### Portals
+
+A portal login (`internal/account`) is an email and a password
+(PBKDF2-SHA256, salted), then a session cookie (`dwellings_session`,
+HttpOnly, Secure, 30 days; the table stores only the token's hash). A
+portal has `POST <prefix>/api/login`, `POST <prefix>/api/logout` and
+`GET <prefix>/api/me`. There is no email verification and no password
+reset: the backend sends no mail.
+
+**Partner portal** (`internal/partner`, page at `/partners/`). A syndication
+partner picks filters and gets the URL of an MRSS feed of the matching
+listings. Partners cannot sign up; create one with
+
+```bash
+DATABASE_URL=… go run ./cmd/create-partner -email feeds@partner.example -name "Partner"
+```
+
+which prints a generated password and the partner's feed key.
+
+```
+GET /partners/feed.mrss?key=<feed key>&city=Dallas&state=TX&min_price=300000&min_beds=3
+```
+
+takes the filters of `GET /api/v1/properties` (`zip`, `city`, `state`,
+`property_type`, `min_price`, `max_price`, `min_beds`, `min_baths`,
+`min_sqft`, `max_sqft`) and `limit` (1–100, default 100), and returns the
+newest published listings first: one `<item>` per listing with the address as
+title, the Zillow page as link, a facts line plus the listing's description,
+and `media:content` (the MP4, with duration), `media:thumbnail` and
+`media:category` (the property type). The key in the URL is the only auth, so
+the partner's system fetches it without logging in. Cacheable for five
+minutes.
 
 ## API
 
