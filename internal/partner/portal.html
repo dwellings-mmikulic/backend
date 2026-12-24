@@ -78,7 +78,8 @@
 </main>
 <script>
 const API_BASE = "__API_BASE__";
-const PREFIX = API_BASE + "/partners";
+const PREFIX = "/partners";
+const FEED_URL = API_BASE + "/partners/feed.mrss";
 const byId = (id) => document.getElementById(id);
 let feedKey = "";
 
@@ -122,7 +123,7 @@ byId("filters").addEventListener("submit", (event) => {
   for (const [name, value] of new FormData(event.target)) {
     if (String(value).trim() !== "") parameters.set(name, String(value).trim());
   }
-  const url = PREFIX + "/feed.mrss?" + parameters.toString();
+  const url = FEED_URL + "?" + parameters.toString();
   byId("feedUrl").value = url;
   byId("open").href = url;
   byId("copyStatus").textContent = "";
