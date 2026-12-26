@@ -338,7 +338,9 @@ portal has `POST <prefix>/api/login`, `POST <prefix>/api/logout` and
 `GET <prefix>/api/me`. There is no email verification and no password
 reset: the backend sends no mail.
 
-**Partner portal** (`internal/partner`, page at `/partners/`). A syndication
+**Partner portal** (`internal/partner`, page at `https://dwellings.tv/partners/`,
+which logs in on the host that served it and hands out feed URLs on
+`PUBLIC_BASE_URL`). A syndication
 partner picks filters and gets the URL of an MRSS feed of the matching
 listings. Partners cannot sign up; create one with
 
