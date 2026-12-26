@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dwellings TV · Real estate agents</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --text:#f3f4f6; --muted:#9aa3b2; --accent:#2f80ed; --ok:#2ecc71; --err:#eb5757; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; } h1 span { color:#2b8cff; }
+  h2 { font-size:17px; margin:0 0 8px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin:16px 0; }
+  label { display:block; font-size:14px; color:var(--muted); margin:12px 0 6px; }
+  input { width:100%; font-size:16px; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); }
+  button { font-size:16px; padding:12px 20px; border:0; border-radius:10px; background:var(--accent); color:#fff; margin-top:16px; cursor:pointer; }
+  button.plain { background:transparent; border:1px solid var(--line); }
+  button.small { margin:0; padding:6px 12px; font-size:14px; flex-shrink:0; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .listing { display:flex; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--line); }
+  .listing img { width:72px; height:54px; object-fit:cover; border-radius:8px; background:var(--bg); flex-shrink:0; }
+  .listing .where { flex:1; min-width:0; }
+  .status { font-size:15px; margin-top:12px; min-height:1.5em; white-space:pre-line; }
+  .ok { color:var(--ok); } .err { color:var(--err); }
+  .qr { width:220px; height:220px; background:#fff; border-radius:12px; padding:8px; }
+  a { color:var(--accent); word-break:break-all; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dwellings<span>.TV</span> for real estate agents</h1>
+  <div class="muted">Put your listings on your customers' TVs.</div>
+
+  <form id="login" class="card" hidden>
+    <div id="nameField" hidden>
+      <label for="name">Your name</label>
+      <input id="name" autocomplete="name">
+    </div>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password (at least 8 characters)</label>
+    <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+    <div class="row">
+      <button id="submit" type="submit">Log in</button>
+      <button id="toggle" class="plain" type="button">Create an account</button>
+    </div>
+    <div id="loginStatus" class="status err"></div>
+  </form>
+
+  <div id="portal" hidden>
+    <div class="row muted"><span id="who"></span><button id="logout" class="plain small" type="button">Log out</button></div>
+
+    <div class="card">
+      <h2>Your QR code</h2>
+      <div class="muted">A customer scans it, enters the email they use on their TV, and your listings show up in their favorites.</div>
+      <div class="row" style="margin-top:12px">
+        <img id="qr" class="qr" alt="Your QR code">
+        <div><a id="qrLink" target="_blank" rel="noopener"></a><br><a id="qrDownload" download="dwellings-qr.png">Download the image</a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Add a listing by address</h2>
+      <form id="search" class="row">
+        <input id="address" placeholder="123 Main St, Katy, TX 77494" style="flex:1;min-width:220px" required minlength="3">
+        <button class="small" type="submit" style="padding:10px 16px">Search</button>
+      </form>
+      <div id="searchStatus" class="status muted"></div>
+      <div id="results"></div>
+    </div>
+
+    <div class="card">
+      <h2>Add listings from a spreadsheet</h2>
+      <div class="muted">An .xlsx file with one address per row in the first column, for example "123 Main St, Katy, TX 77494".</div>
+      <form id="import" class="row">
+        <input id="file" type="file" accept=".xlsx" style="flex:1;min-width:220px" required>
+        <button class="small" type="submit" style="padding:10px 16px">Upload</button>
+      </form>
+      <div id="importStatus" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Your listings</h2>
+      <div id="mineStatus" class="muted"></div>
+      <div id="mine"></div>
+    </div>
+  </div>
+</main>
+<script>
+const MOBILE_BASE = "__MOBILE_BASE__";
+const PREFIX = "/agents";
+const byId = (id) => document.getElementById(id);
+let signingUp = false;
+
+async function call(path, options) {
+  const response = await fetch(PREFIX + path, Object.assign({ credentials: "include" }, options));
+  const answer = response.status === 204 ? {} : await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.error || "Something went wrong.");
+  return answer;
+}
+
+function json(method, body) {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}
+
+function row(listing, buttonLabel, onClick) {
+  const element = document.createElement("div");
+  element.className = "listing";
+  const image = document.createElement("img");
+  if (listing.image_url) image.src = listing.image_url;
+  image.alt = "";
+  const where = document.createElement("div");
+  where.className = "where";
+  const price = listing.price ? " · $" + listing.price.toLocaleString("en-US") : "";
+  where.textContent = [listing.address, listing.city, (listing.state + " " + listing.zip).trim()].filter(Boolean).join(", ") + price;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "small plain";
+  button.textContent = buttonLabel;
+  button.addEventListener("click", () => onClick(button));
+  element.append(image, where, button);
+  return element;
+}
+
+async function loadMine() {
+  const answer = await call("/api/listings");
+  byId("mineStatus").textContent = answer.results.length ? "" : "No listings yet.";
+  byId("mine").replaceChildren(...answer.results.map((listing) => row(listing, "Remove", async () => {
+    await call("/api/listings/" + encodeURIComponent(listing.zpid), { method: "DELETE" });
+    loadMine();
+  })));
+}
+
+function show(profile) {
+  byId("login").hidden = Boolean(profile);
+  byId("portal").hidden = !profile;
+  if (!profile) return;
+  byId("who").textContent = profile.name + " · " + profile.email;
+  const clientUrl = MOBILE_BASE + "/a/" + profile.public_key;
+  byId("qrLink").textContent = clientUrl;
+  byId("qrLink").href = clientUrl;
+  byId("qr").src = PREFIX + "/api/qr.png";
+  byId("qrDownload").href = PREFIX + "/api/qr.png";
+  loadMine();
+}
+
+byId("toggle").addEventListener("click", () => {
+  signingUp = !signingUp;
+  byId("nameField").hidden = !signingUp;
+  byId("submit").textContent = signingUp ? "Create account" : "Log in";
+  byId("toggle").textContent = signingUp ? "I already have an account" : "Create an account";
+  byId("loginStatus").textContent = "";
+});
+
+byId("login").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  byId("loginStatus").textContent = "";
+  const body = { email: byId("email").value, password: byId("password").value, name: byId("name").value };
+  try {
+    show(await call(signingUp ? "/api/signup" : "/api/login", json("POST", body)));
+  } catch (error) {
+    byId("loginStatus").textContent = error.message;
+  }
+});
+
+byId("logout").addEventListener("click", async () => {
+  await call("/api/logout", { method: "POST" }).catch(() => {});
+  show(null);
+});
+
+byId("search").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  byId("searchStatus").textContent = "Searching…";
+  byId("results").replaceChildren();
+  try {
+    const answer = await call("/api/search?address=" + encodeURIComponent(byId("address").value));
+    byId("searchStatus").textContent = answer.results.length ? "" : "No listing with a video at that address.";
+    byId("results").replaceChildren(...answer.results.map((listing) => row(listing, "Add", async (button) => {
+      await call("/api/listings", json("POST", { zpid: listing.zpid }));
+      button.textContent = "Added";
+      button.disabled = true;
+      loadMine();
+    })));
+  } catch (error) {
+    byId("searchStatus").textContent = error.message;
+  }
+});
+
+byId("import").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const status = byId("importStatus");
+  status.className = "status muted";
+  status.textContent = "Uploading…";
+  const form = new FormData();
+  form.append("file", byId("file").files[0]);
+  try {
+    const answer = await call("/api/import", { method: "POST", body: form });
+    const lines = ["Added " + answer.added + " listing" + (answer.added === 1 ? "" : "s") + "."];
+    for (const miss of answer.unmatched) lines.push(miss.address + ": " + miss.reason);
+    status.className = "status " + (answer.unmatched.length ? "err" : "ok");
+    status.textContent = lines.join("\n");
+    loadMine();
+  } catch (error) {
+    status.className = "status err";
+    status.textContent = error.message;
+  }
+});
+
+call("/api/me").then(show).catch(() => show(null));
+</script>
+</body>
+</html>

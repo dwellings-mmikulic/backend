@@ -15,6 +15,47 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/api/v1/favorites": {
+            "get": {
+                "description": "The listings of the real-estate agents whose QR code this viewer scanned, newest first. The TV app calls it after login with the viewer's email. An email tied to no agent gets an empty list.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "properties"
+                ],
+                "summary": "List a viewer's favorites",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "The viewer's email address",
+                        "name": "email",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/api.listResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/api.errorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/platform_subscriber": {
             "put": {
                 "description": "Registers an email address as a platform subscriber. Calling it again for the same email replaces the stored metadata.",
