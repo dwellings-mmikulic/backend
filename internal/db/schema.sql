@@ -308,3 +308,24 @@ CREATE TABLE IF NOT EXISTS account_sessions (
     account_id BIGINT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     expires_at TIMESTAMPTZ NOT NULL
 );
+
+-- Agent portal (internal/agent). agent_listings: the listings an agent put
+-- on their profile. agent_clients: the customers who scanned the agent's QR
+-- and gave their email; the agent's listings are that email's favorites.
+CREATE TABLE IF NOT EXISTS agent_listings (
+    account_id  BIGINT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    property_id BIGINT NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    added_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (account_id, property_id)
+);
+CREATE TABLE IF NOT EXISTS agent_clients (
+    email      TEXT NOT NULL,
+    account_id BIGINT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (email, account_id)
+);
+
+-- The agent portal finds listings by street address (prefix and exact,
+-- case-insensitive); see property.SearchByAddress.
+CREATE INDEX IF NOT EXISTS idx_properties_address_lower
+    ON properties (lower(address) text_pattern_ops);

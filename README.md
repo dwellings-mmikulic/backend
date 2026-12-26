@@ -325,18 +325,20 @@ an IP. `concurrent` is distinct viewers in the last two minutes.
 - `GET /swagger/index.html` — interactive Swagger UI for the public API (spec at `/swagger/doc.json`).
 - `GET /channels/master.m3u8`, `GET /channels/live.m3u8`, `GET /channels/epg.json`, `GET /channels/epg.xml` — linear channels, see [Linear channels](#linear-channels).
 - `GET /channels/resolve`, `GET /channels/stats` — see [Viewer tracking and channel resolve](#viewer-tracking-and-channel-resolve).
-- `/partners/…` — the partner portal, see [Portals](#portals).
+- `GET /api/v1/favorites?email=…` — a viewer's favorites, see [Portals](#portals).
+- `/partners/…`, `/agents/…`, `/a/{key}` — the partner and agent portals, see [Portals](#portals).
 - `GET /healthz` — liveness. On a `ROLE=worker` instance it is the only route,
   and answers 503 while the worker's circuit breaker is open.
 
 ### Portals
 
-A portal login (`internal/account`) is an email and a password
+Two portals share one login (`internal/account`): an email and a password
 (PBKDF2-SHA256, salted), then a session cookie (`dwellings_session`,
-HttpOnly, Secure, 30 days; the table stores only the token's hash). A
+HttpOnly, Secure, 30 days; the table stores only the token's hash). Each
 portal has `POST <prefix>/api/login`, `POST <prefix>/api/logout` and
-`GET <prefix>/api/me`. There is no email verification and no password
-reset: the backend sends no mail.
+`GET <prefix>/api/me`; an account of one portal cannot log in to the other.
+There is no email verification and no password reset: the backend sends no
+mail.
 
 **Partner portal** (`internal/partner`, page at `https://dwellings.tv/partners/`,
 which logs in on the host that served it and hands out feed URLs on
@@ -363,6 +365,29 @@ and `media:content` (the MP4, with duration), `media:thumbnail` and
 `media:category` (the property type). The key in the URL is the only auth, so
 the partner's system fetches it without logging in. Cacheable for five
 minutes.
+
+**Agent portal** (`internal/agent`, page at `https://dwellings.tv/agents/`,
+which logs in on the host that served it). A real-estate agent
+signs up (`POST /agents/api/signup`), puts listings on their profile and
+hands out a QR code:
+
+- `GET /agents/api/search?address=…` finds published listings whose street
+  address starts with what was typed (the part before the first comma; a ZIP
+  code after it narrows the search). `POST /agents/api/listings` `{"zpid"}`
+  adds one, `DELETE /agents/api/listings/{zpid}` removes it,
+  `GET /agents/api/listings` lists them.
+- `POST /agents/api/import` takes an `.xlsx` upload (field `file`, at most
+  5 MB and 1000 rows) with one address per row in column A. A row is added
+  when exactly one published listing has that street address (in that ZIP
+  code, when the row has one); the answer lists the rows that were not added
+  and why.
+- `GET /agents/api/qr.png` is the agent's QR code. It opens
+  `<MOBILE_BASE_URL>/a/<key>`, a mobile page that asks the customer for the
+  email they use on their TV (`POST /a/<key>/clients` `{"email"}`).
+- `GET /api/v1/favorites?email=…` then returns the listings of every agent
+  that email is tied to, in the shape of `GET /api/v1/properties` (`total`,
+  `results`, no cursor), never cached. The TV app calls it after login. It
+  needs no auth, like `PUT /api/v1/platform_subscriber`.
 
 ## API
 

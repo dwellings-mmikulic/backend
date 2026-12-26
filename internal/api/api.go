@@ -24,12 +24,27 @@ type MapEnsurer interface {
 	Ensure(ctx context.Context, p *property.Property) (m property.MapURLs, pending bool)
 }
 
+// Favorites lists the listings an email has as favorites: those of the
+// agents whose QR code its owner scanned (agent.Repository). May be nil,
+// which leaves the favorites endpoint unmounted.
+type Favorites interface {
+	FavoriteIDs(ctx context.Context, email string) ([]int64, error)
+}
+
+// FavoriteListings reads listings by id (property.Repository).
+type FavoriteListings interface {
+	ListByIDs(ctx context.Context, ids []int64) ([]property.Property, error)
+}
+
 // API serves the public read-only listings endpoints.
 type API struct {
 	repo Repo
 	maps MapEnsurer
 	log  *slog.Logger
 	ads  adTags
+
+	favorites        Favorites
+	favoriteListings FavoriteListings
 }
 
 // New creates the public API. maps may be nil, which disables property maps.
@@ -44,10 +59,18 @@ func (a *API) SetAds(preRollAd, midRollAd string) {
 	a.ads = adTags{PreRollAd: nonEmpty(preRollAd), MidRollAd: nonEmpty(midRollAd)}
 }
 
+// SetFavorites mounts GET /api/v1/favorites on the next Register.
+func (a *API) SetFavorites(favorites Favorites, listings FavoriteListings) {
+	a.favorites, a.favoriteListings = favorites, listings
+}
+
 // Register mounts the public routes on mux.
 func (a *API) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/properties", a.public(a.handleList))
 	mux.Handle("GET /api/v1/properties/{zpid}", a.public(a.handleDetail))
+	if a.favorites != nil {
+		mux.Handle("GET /api/v1/favorites", a.public(a.handleFavorites))
+	}
 }
 
 // public applies the headers every public API response carries.

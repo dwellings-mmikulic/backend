@@ -52,8 +52,8 @@ UPDATE properties SET video_status = $2, video_url = 'https://cdn/v.mp4', video_
 		}
 		return id
 	}
-	add("katy", street, "77494", "ready", 450000)
-	add("dallas", street, "75252", "ready", 900000)
+	katy := add("katy", street, "77494", "ready", 450000)
+	dallas := add("dallas", street, "75252", "ready", 900000)
 	add("pending", street, "77494", "pending", 450000)
 	// "_" in the search text is literal: this row must not match "Main_St".
 	add("other", unique+" MainXSt", "77494", "ready", 450000)
@@ -76,6 +76,39 @@ UPDATE properties SET video_status = $2, video_url = 'https://cdn/v.mp4', video_
 				t.Fatalf("%s = %v, want %v", what, gotNames, want)
 			}
 		}
+	}
+
+	found, err := repo.SearchByAddress(ctx, unique+" main_", "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal("prefix search, any case, published only", found, "katy", "dallas")
+
+	found, err = repo.SearchByAddress(ctx, unique+" main", "75252", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal("prefix search in one ZIP", found, "dallas")
+
+	found, err = repo.FindByAddress(ctx, unique+" MAIN_ST", "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal("exact address", found, "katy", "dallas")
+
+	if found, err = repo.FindByAddress(ctx, unique+" main", "", 10); err != nil || len(found) != 0 {
+		t.Fatalf("exact match of a prefix = %v %v, want nothing", names(found), err)
+	}
+
+	found, err = repo.ListByIDs(ctx, []int64{katy, dallas})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 2 || found[0].ImageURLs[0] == "" {
+		t.Fatalf("by ids = %+v", found)
+	}
+	if found, err = repo.ListByIDs(ctx, nil); err != nil || found != nil {
+		t.Fatalf("no ids = %v %v", found, err)
 	}
 
 	feed, err := repo.ListSyndication(ctx, Filter{Zip: "75252", MinPrice: 800000, Limit: 5})
